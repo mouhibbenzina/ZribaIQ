@@ -1,0 +1,58 @@
+name: Symfony Quiz CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, xml, ctype, iconv, curl
+          coverage: none
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Cache Composer packages
+        id: composer-cache
+        uses: actions/cache@v3
+        with:
+          path: vendor
+          key: ${{ runner.os }}-php-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-
+
+      - name: Install Dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Check Symfony requirements
+        run: php bin/console about --env=prod
+        env:
+          APP_ENV: prod
+          APP_SECRET: test-secret-for-ci
+          ANTHROPIC_API_KEY: test-key-for-ci
+
+      - name: Lint Twig templates
+        run: php bin/console lint:twig templates/
+        env:
+          APP_ENV: dev
+          APP_SECRET: test-secret-for-ci
+          ANTHROPIC_API_KEY: test-key-for-ci
+
+      - name: Lint YAML config files
+        run: php bin/console lint:yaml config/
+        env:
+          APP_ENV: dev
+          APP_SECRET: test-secret-for-ci
+          ANTHROPIC_API_KEY: test-key-for-ci

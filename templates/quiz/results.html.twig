@@ -1,0 +1,110 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Results — {{ score }}/{{ total }} — {{ topic }}{% endblock %}
+
+{% block body %}
+<div class="results-container">
+
+    <div class="results-hero">
+        <div class="results-topic">{{ topic }} · {{ difficulty }}</div>
+        <div class="results-grade {{ grade.class }}">{{ grade.label }}</div>
+
+        <div class="results-score-big">
+            <span class="score-num">{{ score }}</span>
+            <span class="score-sep">/</span>
+            <span class="score-total">{{ total }}</span>
+        </div>
+        <div class="results-percent">{{ percentage }}% correct</div>
+
+        <div class="results-coins-earned">
+            <span class="coins-earned-icon">🪙</span>
+            <span class="coins-earned-value">{{ coins }}</span>
+            <span class="coins-earned-label">COINS EARNED</span>
+        </div>
+
+        <div class="results-actions">
+            <a href="{{ path('app_home') }}" class="btn-primary">TRY ANOTHER TOPIC</a>
+            <a href="{{ path('app_leaderboard') }}" class="btn-secondary">🏆 LEADERBOARD</a>
+        </div>
+    </div>
+
+    {# ── Leaderboard (top 5 preview) ── #}
+    {% if leaderboard|length > 0 %}
+    <div class="leaderboard-preview">
+        <h2 class="breakdown-title">— 🏆 TOP PLAYERS —</h2>
+        <div class="lb-table">
+            <div class="lb-header">
+                <span>#</span>
+                <span>PLAYER</span>
+                <span>TOPIC</span>
+                <span>SCORE</span>
+                <span>🪙 COINS</span>
+            </div>
+            {% for i, entry in leaderboard|slice(0, 5) %}
+            <div class="lb-row {% if entry.name == playerName %}lb-row--you{% endif %}">
+                <span class="lb-rank">
+                    {% if i == 0 %}🥇
+                    {% elseif i == 1 %}🥈
+                    {% elseif i == 2 %}🥉
+                    {% else %}{{ i + 1 }}
+                    {% endif %}
+                </span>
+                <span class="lb-name">{{ entry.name }}</span>
+                <span class="lb-topic">{{ entry.topic }}</span>
+                <span class="lb-score">{{ entry.score }}/{{ entry.total }} ({{ entry.percentage }}%)</span>
+                <span class="lb-coins">{{ entry.coins }}</span>
+            </div>
+            {% endfor %}
+        </div>
+        {% if leaderboard|length > 5 %}
+        <div style="text-align:center; margin-top:1rem;">
+            <a href="{{ path('app_leaderboard') }}" class="btn-secondary">View All {{ leaderboard|length }} Players</a>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {# ── Answer breakdown ── #}
+    <div class="results-breakdown">
+        <h2 class="breakdown-title">— ANSWER BREAKDOWN —</h2>
+        {% for i, result in results %}
+        <div class="result-item {{ result.isCorrect ? 'result-correct' : 'result-wrong' }}">
+            <div class="result-header">
+                <span class="result-icon">{{ result.isCorrect ? '✓' : '✗' }}</span>
+                <span class="result-q-num">Q{{ i + 1 }}</span>
+                <span class="result-question">{{ result.question }}</span>
+                {% if result.isCorrect %}
+                <span class="result-coins-tag">+{{ result.earnedCoins }} 🪙</span>
+                {% endif %}
+            </div>
+            <div class="result-options">
+                {% for j, option in result.options %}
+                <div class="result-option
+                    {{ j == result.correctAnswer ? 'result-option--correct' : '' }}
+                    {{ j == result.userAnswer and not result.isCorrect ? 'result-option--wrong' : '' }}
+                ">
+                    <span class="result-option-letter">{{ ['A','B','C','D'][j] }}</span>
+                    {{ option }}
+                    {% if j == result.correctAnswer %}
+                        <span class="correct-tag">✓ Correct</span>
+                    {% elseif j == result.userAnswer and not result.isCorrect %}
+                        <span class="wrong-tag">Your answer</span>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% if result.explanation %}
+            <div class="result-explanation">
+                💡 {{ result.explanation }}
+                <span class="result-time">⏱ {{ result.timeTaken }}s</span>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="results-footer-actions">
+        <a href="{{ path('app_home') }}" class="btn-primary">START NEW QUIZ</a>
+    </div>
+</div>
+{% endblock %}

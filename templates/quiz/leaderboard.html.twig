@@ -1,0 +1,53 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Leaderboard — NexaQuiz{% endblock %}
+
+{% block body %}
+<div class="results-container">
+    <div class="results-hero" style="margin-bottom: 2rem;">
+        <div class="hero-badge">HALL OF FAME</div>
+        <h1 class="hero-title" style="font-size: clamp(2.5rem, 8vw, 5rem); margin-bottom: 1rem;">
+            🏆 LEADERBOARD
+        </h1>
+    </div>
+
+    {% if leaderboard|length == 0 %}
+        <p style="text-align:center; color: var(--gray); font-family: var(--font-mono); padding: 3rem 0;">
+            No scores yet. Play a quiz to appear here!
+        </p>
+    {% else %}
+    <div class="lb-table lb-table--full">
+        <div class="lb-header">
+            <span>#</span>
+            <span>PLAYER</span>
+            <span>TOPIC</span>
+            <span>DIFFICULTY</span>
+            <span>SCORE</span>
+            <span>🪙 COINS</span>
+            <span>DATE</span>
+        </div>
+        {% for i, entry in leaderboard %}
+        <div class="lb-row">
+            <span class="lb-rank">
+                {% if i == 0 %}🥇
+                {% elseif i == 1 %}🥈
+                {% elseif i == 2 %}🥉
+                {% else %}{{ i + 1 }}
+                {% endif %}
+            </span>
+            <span class="lb-name">{{ entry.name }}</span>
+            <span class="lb-topic">{{ entry.topic }}</span>
+            <span class="lb-diff difficulty-badge difficulty-{{ entry.difficulty|lower }}">{{ entry.difficulty }}</span>
+            <span class="lb-score">{{ entry.score }}/{{ entry.total }} ({{ entry.percentage }}%)</span>
+            <span class="lb-coins" style="color: var(--accent2); font-weight: 700;">{{ entry.coins }}</span>
+            <span class="lb-date" style="color: var(--gray); font-size: 0.8rem; font-family: var(--font-mono);">{{ entry.date }}</span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div style="text-align:center; margin-top: 2.5rem;">
+        <a href="{{ path('app_home') }}" class="btn-primary">PLAY A NEW QUIZ</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,248 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Quiz — {{ topic }}{% endblock %}
+
+{% block body %}
+<div class="quiz-play-container">
+
+    <div class="quiz-meta-bar">
+        <div class="meta-item">
+            <span class="meta-label">TOPIC</span>
+            <span class="meta-value">{{ topic }}</span>
+        </div>
+        <div class="meta-item meta-item--center">
+            <span class="progress-text"><span id="q-current">1</span> / {{ total }}</span>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill" style="width: {{ (1/total*100)|round }}%"></div>
+            </div>
+        </div>
+        <div class="meta-item meta-item--right">
+            <span class="meta-label">DIFFICULTY</span>
+            <span class="meta-value difficulty-badge difficulty-{{ difficulty|lower }}">{{ difficulty }}</span>
+        </div>
+    </div>
+
+    {# Timer + live coins bar #}
+    <div class="game-hud">
+        <div class="timer-wrap">
+            <svg class="timer-ring" width="60" height="60" viewBox="0 0 60 60">
+                <circle class="timer-ring-bg"     cx="30" cy="30" r="26" fill="none" stroke-width="4"/>
+                <circle class="timer-ring-fill" id="timer-arc" cx="30" cy="30" r="26" fill="none" stroke-width="4"
+                    stroke-dasharray="163.4" stroke-dashoffset="0"
+                    transform="rotate(-90 30 30)"/>
+            </svg>
+            <span class="timer-label" id="timer-label">{{ timeLimit }}</span>
+        </div>
+        <div class="hud-coins">
+            <span class="hud-coin-icon">🪙</span>
+            <span class="hud-coin-value" id="live-coins">0</span>
+            <span class="hud-coin-label">COINS</span>
+        </div>
+        <div class="hud-score">
+            <span class="hud-score-label">SCORE</span>
+            <span class="hud-score-value"><span id="live-score">0</span>/{{ total }}</span>
+        </div>
+    </div>
+
+    <div class="question-area" id="question-area">
+        {% for i, q in questions %}
+        <div class="question-card {% if i > 0 %}hidden{% endif %}" id="question-{{ i }}">
+            <div class="question-number">Q{{ i + 1 }}</div>
+            <h2 class="question-text">{{ q.question }}</h2>
+            <div class="options-grid">
+                {% for j, option in q.options %}
+                <button
+                    type="button"
+                    class="option-btn"
+                    data-question="{{ i }}"
+                    data-option="{{ j }}"
+                >
+                    <span class="option-letter">{{ ['A','B','C','D'][j] }}</span>
+                    <span class="option-text">{{ option }}</span>
+                </button>
+                {% endfor %}
+            </div>
+            <div class="feedback-area hidden" id="feedback-{{ i }}">
+                <div class="feedback-text" id="feedback-text-{{ i }}"></div>
+                <div class="feedback-coins hidden" id="feedback-coins-{{ i }}"></div>
+                <div class="feedback-explanation" id="feedback-exp-{{ i }}"></div>
+                <button type="button" class="btn-next" id="btn-next-{{ i }}" data-current="{{ i }}" data-total="{{ total }}">
+                    {% if i < total - 1 %}NEXT QUESTION →{% else %}SEE RESULTS →{% endif %}
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+const QUESTIONS  = {{ questions|json_encode|raw }};
+const TIME_LIMIT = {{ timeLimit }};
+const TOTAL      = {{ total }};
+const CIRCUMF    = 163.4; // 2 * π * 26
+
+let answers    = {};
+let timeTaken  = {};  // seconds each question took
+let liveScore  = 0;
+let liveCoins  = 0;
+let currentQ   = 0;
+let timerStart = null;
+let timerInterval = null;
+let timerExpired  = false;
+
+function startTimer(qIndex) {
+    timerExpired = false;
+    timerStart   = Date.now();
+
+    const labelEl = document.getElementById('timer-label');
+    const arcEl   = document.getElementById('timer-arc');
+
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+        const elapsed = (Date.now() - timerStart) / 1000;
+        const remaining = Math.max(0, TIME_LIMIT - elapsed);
+        const pct = remaining / TIME_LIMIT;
+
+        labelEl.textContent = Math.ceil(remaining);
+        arcEl.style.strokeDashoffset = CIRCUMF * (1 - pct);
+
+        // colour shifts: green → yellow → red
+        if (pct > 0.5) {
+            arcEl.style.stroke = '#50c864';
+        } else if (pct > 0.25) {
+            arcEl.style.stroke = '#ffd166';
+        } else {
+            arcEl.style.stroke = '#ff4d1c';
+        }
+
+        if (remaining <= 0) {
+            clearInterval(timerInterval);
+            timerExpired = true;
+            handleTimeout(qIndex);
+        }
+    }, 100);
+}
+
+function stopTimer(qIndex) {
+    clearInterval(timerInterval);
+    timeTaken[qIndex] = (Date.now() - timerStart) / 1000;
+}
+
+function handleTimeout(qIndex) {
+    // Auto-mark as wrong (no answer = -1)
+    if (answers[qIndex] !== undefined) return; // already answered
+    answers[qIndex] = -1;
+    timeTaken[qIndex] = TIME_LIMIT;
+
+    // Disable all buttons
+    document.querySelectorAll(`.option-btn[data-question="${qIndex}"]`).forEach(b => {
+        const bIdx = parseInt(b.dataset.option);
+        if (bIdx === QUESTIONS[qIndex].correct) b.classList.add('option-correct');
+        b.disabled = true;
+    });
+
+    // Show timeout feedback
+    const feedback    = document.getElementById(`feedback-${qIndex}`);
+    const feedbackText = document.getElementById(`feedback-text-${qIndex}`);
+    const feedbackExp  = document.getElementById(`feedback-exp-${qIndex}`);
+
+    feedbackText.textContent = '⏱ Time\'s up!';
+    feedbackText.className   = 'feedback-text feedback-wrong';
+    feedbackExp.textContent  = QUESTIONS[qIndex].explanation || '';
+    feedback.classList.remove('hidden');
+}
+
+// Option selection
+document.querySelectorAll('.option-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const qIndex  = parseInt(btn.dataset.question);
+        const optIndex = parseInt(btn.dataset.option);
+
+        if (answers[qIndex] !== undefined) return;
+
+        stopTimer(qIndex);
+        answers[qIndex] = optIndex;
+
+        const correct    = QUESTIONS[qIndex].correct;
+        const isCorrect  = optIndex === correct;
+        const secTaken   = timeTaken[qIndex];
+
+        let earnedCoins = 0;
+        if (isCorrect) {
+            liveScore++;
+            const speedRatio  = Math.max(0, 1 - (secTaken / TIME_LIMIT));
+            const speedBonus  = Math.round(speedRatio * 50);
+            earnedCoins = 100 + speedBonus;
+            liveCoins  += earnedCoins;
+            document.getElementById('live-score').textContent = liveScore;
+            document.getElementById('live-coins').textContent = liveCoins;
+        }
+
+        // Highlight answers
+        document.querySelectorAll(`.option-btn[data-question="${qIndex}"]`).forEach(b => {
+            const bIdx = parseInt(b.dataset.option);
+            if (bIdx === correct) b.classList.add('option-correct');
+            else if (bIdx === optIndex && !isCorrect) b.classList.add('option-wrong');
+            b.disabled = true;
+        });
+
+        // Show feedback
+        const feedback     = document.getElementById(`feedback-${qIndex}`);
+        const feedbackText = document.getElementById(`feedback-text-${qIndex}`);
+        const feedbackCoins = document.getElementById(`feedback-coins-${qIndex}`);
+        const feedbackExp  = document.getElementById(`feedback-exp-${qIndex}`);
+
+        if (isCorrect) {
+            feedbackText.textContent = '✓ Correct!';
+            feedbackText.className   = 'feedback-text feedback-correct';
+            feedbackCoins.textContent = `+${earnedCoins} 🪙 (${Math.round(secTaken * 10) / 10}s)`;
+            feedbackCoins.classList.remove('hidden');
+        } else {
+            feedbackText.textContent = '✗ Wrong!';
+            feedbackText.className   = 'feedback-text feedback-wrong';
+        }
+
+        feedbackExp.textContent = QUESTIONS[qIndex].explanation || '';
+        feedback.classList.remove('hidden');
+    });
+});
+
+// Next / Finish buttons
+document.querySelectorAll('.btn-next').forEach(btn => {
+    btn.addEventListener('click', async () => {
+        const current = parseInt(btn.dataset.current);
+        const total   = parseInt(btn.dataset.total);
+
+        if (current < total - 1) {
+            document.getElementById(`question-${current}`).classList.add('hidden');
+            document.getElementById(`question-${current + 1}`).classList.remove('hidden');
+            document.getElementById('q-current').textContent = current + 2;
+            const pct = ((current + 2) / total * 100).toFixed(0);
+            document.getElementById('progress-fill').style.width = pct + '%';
+            currentQ = current + 1;
+            // Reset timer ring
+            document.getElementById('timer-arc').style.strokeDashoffset = 0;
+            document.getElementById('timer-label').textContent = TIME_LIMIT;
+            startTimer(currentQ);
+        } else {
+            btn.disabled    = true;
+            btn.textContent = 'Submitting…';
+            try {
+                await fetch('/quiz/submit', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ answers, timeTaken }),
+                });
+                window.location.href = '/quiz/results';
+            } catch (e) {
+                btn.disabled    = false;
+                btn.textContent = 'SEE RESULTS →';
+            }
+        }
+    });
+});
+
+// Kick off first question timer
+startTimer(0);
+</script>
+{% endblock %}

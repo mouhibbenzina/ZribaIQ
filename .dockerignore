@@ -1,0 +1,13 @@
+.git
+.github
+.gitignore
+node_modules
+var/cache
+var/log
+var/sessions
+tests
+docker
+*.md
+.env.test
+.env.local
+phpunit.xml*

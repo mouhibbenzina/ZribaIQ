@@ -1,0 +1,192 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}NexaQuiz — Choose Your Topic{% endblock %}
+
+{% block body %}
+<div class="home-hero">
+    <div class="hero-badge">400+ Questions · 28 Fields of Knowledge</div>
+    <h1 class="hero-title">
+        EXPAND YOUR<br>
+        <span class="hero-accent">KNOWLEDGE</span>
+    </h1>
+    <p class="hero-sub">Pick any topic, set how many questions you want (even 1000!), and race against the clock for coins.</p>
+</div>
+
+<div class="quiz-setup-card">
+    <div class="setup-form">
+
+        <div class="form-row">
+            <label class="form-label">YOUR NAME</label>
+            <input
+                type="text"
+                id="player-name"
+                class="form-input"
+                placeholder="Enter your name for the leaderboard..."
+                maxlength="30"
+            >
+        </div>
+
+        <div class="form-row">
+            <label class="form-label">TOPIC</label>
+            <input
+                type="text"
+                id="topic-input"
+                class="form-input"
+                placeholder="e.g. Python programming, Ancient Egypt, Jazz music..."
+                maxlength="100"
+                autofocus
+            >
+        </div>
+
+        <div class="form-row form-row--three">
+            <div class="form-group">
+                <label class="form-label">QUESTIONS (1–1000)</label>
+                <div class="count-input-row">
+                    <button type="button" class="count-btn" id="count-down">−</button>
+                    <input type="number" id="count-input" class="count-number-input" value="10" min="1" max="1000">
+                    <button type="button" class="count-btn" id="count-up">+</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">TIME PER QUESTION</label>
+                <div class="difficulty-selector">
+                    <button type="button" class="diff-btn" data-time="10">10s</button>
+                    <button type="button" class="diff-btn active" data-time="20">20s</button>
+                    <button type="button" class="diff-btn" data-time="30">30s</button>
+                    <button type="button" class="diff-btn" data-time="60">60s</button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">DIFFICULTY</label>
+                <div class="difficulty-selector">
+                    <button type="button" class="diff-btn active" data-value="Easy">Easy</button>
+                    <button type="button" class="diff-btn" data-value="Medium">Medium</button>
+                    <button type="button" class="diff-btn" data-value="Hard">Hard</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="coin-info-bar">
+            <span class="coin-info-icon">🪙</span>
+            <span class="coin-info-text">Earn <strong>100 coins</strong> per correct answer + up to <strong>50 bonus coins</strong> for fast answers!</span>
+        </div>
+
+        <button type="button" id="generate-btn" class="btn-generate">
+            <span class="btn-text">GENERATE QUIZ</span>
+            <span class="btn-loader hidden">⟳ Generating...</span>
+        </button>
+    </div>
+
+    <div id="error-msg" class="error-msg hidden"></div>
+</div>
+
+<div class="topics-section">
+    <h2 class="topics-title">— POPULAR TOPICS —</h2>
+    <div class="topics-grid">
+        {% for name, meta in suggested_topics %}
+        <button type="button" class="topic-chip" data-topic="{{ name }}">
+            <span class="topic-emoji">{{ meta.emoji }}</span>
+            <span class="topic-name">{{ name }}</span>
+            <span class="topic-examples">{{ meta.examples }}</span>
+        </button>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+<script>
+let difficulty = 'Easy';
+let timeLimit  = 20;
+
+// Count input
+const countInput = document.getElementById('count-input');
+document.getElementById('count-down').addEventListener('click', () => {
+    countInput.value = Math.max(1, parseInt(countInput.value || 1) - 1);
+});
+document.getElementById('count-up').addEventListener('click', () => {
+    countInput.value = Math.min(1000, parseInt(countInput.value || 1) + 1);
+});
+countInput.addEventListener('change', () => {
+    let v = parseInt(countInput.value) || 1;
+    countInput.value = Math.max(1, Math.min(1000, v));
+});
+
+// Time buttons
+document.querySelectorAll('[data-time]').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-time]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        timeLimit = parseInt(btn.dataset.time);
+    });
+});
+
+// Difficulty buttons
+document.querySelectorAll('[data-value]').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-value]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        difficulty = btn.dataset.value;
+    });
+});
+
+// Topic chips
+document.querySelectorAll('.topic-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+        document.getElementById('topic-input').value = chip.dataset.topic;
+        document.getElementById('topic-input').focus();
+    });
+});
+
+// Generate
+document.getElementById('generate-btn').addEventListener('click', generateQuiz);
+document.getElementById('topic-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') generateQuiz();
+});
+
+async function generateQuiz() {
+    const topic      = document.getElementById('topic-input').value.trim();
+    const playerName = document.getElementById('player-name').value.trim() || 'Anonymous';
+    const count      = parseInt(countInput.value) || 10;
+
+    if (!topic) { showError('Please enter a topic!'); return; }
+
+    const btn = document.getElementById('generate-btn');
+    btn.disabled = true;
+    btn.querySelector('.btn-text').classList.add('hidden');
+    btn.querySelector('.btn-loader').classList.remove('hidden');
+    hideError();
+
+    try {
+        const res = await fetch('/quiz/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic, count, difficulty, playerName, timeLimit }),
+        });
+        const data = await res.json();
+        if (data.success) {
+            window.location.href = '/quiz/play';
+        } else {
+            showError(data.error || 'Something went wrong. Try again!');
+        }
+    } catch (e) {
+        showError('Network error. Please try again.');
+    } finally {
+        btn.disabled = false;
+        btn.querySelector('.btn-text').classList.remove('hidden');
+        btn.querySelector('.btn-loader').classList.add('hidden');
+    }
+}
+
+function showError(msg) {
+    const el = document.getElementById('error-msg');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+}
+function hideError() {
+    document.getElementById('error-msg').classList.add('hidden');
+}
+</script>
+{% endblock %}
