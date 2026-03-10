@@ -1,57 +1,40 @@
-# ── Symfony Quiz — Dockerfile ──────────────────────────────
-# Structure: .env, bin/, config/, public/, src/, templates/, var/, vendor/
-# No Node.js / Webpack Encore needed
+FROM php:8.2-cli
 
-FROM php:8.3-fpm-alpine
-
-# ── System dependencies ─────────────────────────────────────
-RUN apk add --no-cache \
-    nginx \
-    supervisor \
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    git \
     curl \
-    bash \
-    icu-dev \
-    oniguruma-dev \
-    libzip-dev \
-    unzip
-
-# ── PHP extensions ──────────────────────────────────────────
-RUN docker-php-ext-install \
-    intl \
-    mbstring \
+    libxml2-dev \
+    libonig-dev \
     zip \
-    opcache
+    unzip \
+    && docker-php-ext-install mbstring xml ctype iconv \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
-# ── PHP config ──────────────────────────────────────────────
-COPY docker/php.ini      /usr/local/etc/php/conf.d/app.ini
-COPY docker/opcache.ini  /usr/local/etc/php/conf.d/opcache.ini
+# Install Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-# ── Nginx config ────────────────────────────────────────────
-COPY docker/nginx.conf   /etc/nginx/http.d/default.conf
+# Set working directory
+WORKDIR /app
 
-# ── Supervisor config ───────────────────────────────────────
-COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
-
-# ── Install Composer ────────────────────────────────────────
-COPY --from=composer:2.7 /usr/bin/composer /usr/bin/composer
-
-# ── App files ───────────────────────────────────────────────
-WORKDIR /var/www/html
-
+# Copy all project files
 COPY . .
 
-# ── Install PHP dependencies ────────────────────────────────
-RUN composer install \
-    --no-dev \
-    --optimize-autoloader \
-    --no-interaction \
-    --prefer-dist
+# Install dependencies
+RUN composer install --no-dev --optimize-autoloader --no-interaction
 
-# ── Symfony production setup ────────────────────────────────
-RUN mkdir -p var/cache var/log \
-    && chown -R www-data:www-data var public \
-    && APP_ENV=prod APP_DEBUG=0 php bin/console cache:warmup --no-debug || true
+# Set permissions
+RUN mkdir -p var/cache var/log && chmod -R 777 var/
 
+# Build cache
+ENV APP_ENV=prod
+ENV APP_SECRET=zribaiq2024secretkey32chars!!
+RUN php bin/console cache:clear --env=prod --no-warmup
+RUN php bin/console cache:warmup --env=prod
+
+# Expose port
 EXPOSE 8080
 
-CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/conf.d/supervisord.conf"]
+# Start server
+CMD ["php", "-S", "0.0.0.0:8080", "-t", "public/"]
