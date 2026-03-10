@@ -186,3 +186,4 @@ The included `.github/workflows/ci.yml` automatically:
 ## 📄 License
 
 MIT License — feel free to use this project however you like!
+"# ZribaIQ" 
