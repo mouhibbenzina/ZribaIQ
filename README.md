@@ -1,189 +1,162 @@
-# ⚡ QuizAI — Symfony + Claude AI Quiz App
+# ZribaIQ (NexaQuiz)
 
-A dynamic quiz application built with **Symfony 6.4** and powered by **Claude AI** (Anthropic) for generating fresh, intelligent quiz questions on any topic.
+A fast, offline-friendly quiz platform built with **Symfony 6.4**. Pick a topic, choose a difficulty and a number of questions, then play against a per-question timer with live scoring, coins, explanations and a session leaderboard.
 
----
+No database and no external API are required: the question engine ships with a curated bank of **327 questions across 26 categories**, matched to the topic you type.
 
-## ✨ Features
-
-- 🤖 **AI-generated questions** — Claude AI creates unique questions on any topic you enter
-- 🎯 **Difficulty levels** — Easy, Medium, Hard
-- 📊 **Live scoring** with instant feedback and explanations
-- 🎨 **Beautiful dark UI** — Bold editorial design
-- ⚡ **No database needed** — Sessions handle state
+[![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4?logo=php&logoColor=white)](https://www.php.net)
+[![Symfony](https://img.shields.io/badge/Symfony-6.4-000000?logo=symfony&logoColor=white)](https://symfony.com)
+[![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com)
 
 ---
 
-## 🛠 Tech Stack
+## Features
+
+- **Topic-based quizzes** — 26 categories (Science, Mathematics, World History, Technology, Geography, Sports, Music, Literature, Food, Languages, Economy, Philosophy, Biology, Physics, Chemistry, Religion, Space, Medicine, Environment, Video Games, Inventions, Animals, Politics, Psychology, Archaeology, Exploration, Famous Quotes) plus a general fallback.
+- **Difficulty levels** — Easy, Medium and Hard filter the question pool.
+- **Flexible length** — from 5 to 1000 questions; the pool is reshuffled and tiled when you ask for more than it contains.
+- **Per-question timer** with a visual ring, configurable time limit.
+- **Live scoring and coins** as you answer.
+- **Explanations** for every answer in the results review.
+- **Progress bar** and question counter.
+- **Session-based leaderboard** — no account, no database, no tracking.
+- **Custom dark editorial UI**, fully server-rendered with Twig and a small amount of vanilla JS.
+
+---
+
+## Stack
 
 | Layer | Technology |
-|-------|-----------|
-| Backend | PHP 8.1+, Symfony 6.4 |
-| AI | Claude (claude-sonnet-4) via Anthropic API |
-| Frontend | Twig, Vanilla JS, CSS |
-| CI/CD | GitHub Actions |
+|---|---|
+| Language | PHP 8.1+ |
+| Framework | Symfony 6.4 |
+| Templates | Twig 3 |
+| Frontend | Vanilla JS, CSS, SVG timer |
+| State | Symfony session |
+| Deployment | Docker, Fly.io (`fly.toml`) |
 
 ---
 
-## 🚀 Getting Started
+## How the question engine works
+
+`QuizGeneratorService` loads a static bank of questions grouped by category. When a quiz is requested it:
+
+1. matches the free-text topic to the closest category using keyword scoring,
+2. filters the pool by difficulty,
+3. shuffles and tiles it to reach the requested number of questions,
+4. returns questions with options, the correct index and an explanation.
+
+The quiz state (questions, current index, score, coins, answers) is kept in the Symfony session, so no persistence layer is needed. The trade-off is that the leaderboard is per session — swap the session storage for Doctrine if you need global rankings.
+
+---
+
+## Getting started
 
 ### Prerequisites
 
-- PHP 8.1 or higher
+- PHP 8.1 or newer with `ctype` and `iconv`
 - [Composer](https://getcomposer.org/)
-- An [Anthropic API key](https://console.anthropic.com) (free to start)
+- Optional: Symfony CLI
 
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/YOUR_USERNAME/symfony-quiz.git
-cd symfony-quiz
-```
-
-### 2. Install dependencies
+### Install
 
 ```bash
+git clone https://github.com/mouhibbenzina/ZribaIQ.git
+cd ZribaIQ
 composer install
+cp .env.example .env.local
 ```
 
-### 3. Configure environment
-
-```bash
-cp .env.local.example .env.local
-```
-
-Edit `.env.local` and fill in your values:
+Set an application secret in `.env.local`:
 
 ```env
 APP_ENV=dev
-APP_SECRET=your-random-32-character-string-here
-ANTHROPIC_API_KEY=sk-ant-your-key-here
+APP_SECRET=change-me-to-a-random-32-character-string
 ```
 
-> 💡 Get your free API key at [console.anthropic.com](https://console.anthropic.com)
-
-### 4. Start the development server
+### Run
 
 ```bash
-# Option A: Using Symfony CLI (recommended)
 symfony server:start
-
-# Option B: Using PHP built-in server
-php -S localhost:8000 -t public/
+# or
+php -S 127.0.0.1:8000 -t public/
 ```
 
-### 5. Open your browser
-
-Visit: **http://localhost:8000**
+Open **http://127.0.0.1:8000**.
 
 ---
 
-## 📁 Project Structure
-
-```
-symfony-quiz/
-├── .github/
-│   └── workflows/
-│       └── ci.yml              # GitHub Actions CI
-├── config/
-│   ├── packages/
-│   │   ├── framework.yaml
-│   │   └── twig.yaml
-│   ├── bundles.php
-│   ├── routes.yaml
-│   └── services.yaml
-├── public/
-│   ├── css/app.css             # Main stylesheet
-│   ├── js/app.js               # Main JavaScript
-│   └── index.php               # Entry point
-├── src/
-│   ├── Controller/
-│   │   └── QuizController.php  # All routes & logic
-│   ├── Service/
-│   │   └── QuizGeneratorService.php  # Claude AI integration
-│   └── Kernel.php
-├── templates/
-│   ├── base.html.twig          # Base layout
-│   └── quiz/
-│       ├── home.html.twig      # Topic selection
-│       ├── play.html.twig      # Quiz interface
-│       └── results.html.twig   # Score & review
-├── .env                        # Default env vars
-├── .env.local.example          # Template for local config
-├── .gitignore
-├── composer.json
-└── README.md
-```
-
----
-
-## 🌐 Routes
+## Routes
 
 | Route | Method | Description |
-|-------|--------|-------------|
-| `/` | GET | Home — topic selection |
-| `/quiz/generate` | POST | Generate AI questions (AJAX) |
+|---|---|---|
+| `/` | GET | Topic selection |
+| `/quiz/generate` | POST | Build a quiz and store it in session (AJAX) |
 | `/quiz/play` | GET | Quiz interface |
-| `/quiz/submit` | POST | Submit answers (AJAX) |
-| `/quiz/results` | GET | View results & review |
+| `/quiz/submit` | POST | Submit answers and compute results |
+| `/quiz/results` | GET | Score, review and explanations |
+| `/leaderboard` | GET | Session leaderboard |
 
 ---
 
-## 🚢 Deployment
+## Project structure
 
-### Deploy to a VPS / Shared Hosting
-
-```bash
-# Set production environment
-APP_ENV=prod
-APP_SECRET=strong-random-secret
-ANTHROPIC_API_KEY=your-key
-
-# Install production dependencies
-composer install --no-dev --optimize-autoloader
-
-# Clear and warm up cache
-php bin/console cache:clear --env=prod
-php bin/console cache:warmup --env=prod
+```text
+ZribaIQ/
+├── config/                  # Symfony configuration
+├── public/
+│   ├── css/app.css
+│   ├── js/app.js
+│   └── index.php
+├── src/
+│   ├── Controller/QuizController.php
+│   ├── Service/QuizGeneratorService.php
+│   └── Kernel.php
+├── templates/
+│   ├── base.html.twig
+│   └── quiz/                # home, play, results, leaderboard
+├── Dockerfile
+├── fly.toml
+└── composer.json
 ```
 
-Point your web server's document root to the `/public` directory.
+---
 
-### GitHub Actions CI
+## Deployment
 
-The included `.github/workflows/ci.yml` automatically:
-- Validates `composer.json`
-- Installs dependencies
-- Lints Twig templates
-- Lints YAML config files
+### Docker
 
-...on every push to `main` or `develop`.
+```bash
+docker build -t zribaiq .
+docker run -p 8080:8080 -e APP_SECRET="$(openssl rand -hex 16)" zribaiq
+```
+
+The container serves the app on port `8080` with `APP_ENV=prod`.
+
+### Fly.io
+
+```bash
+fly launch --no-deploy
+fly secrets set APP_SECRET="$(openssl rand -hex 16)"
+fly deploy
+```
+
+`fly.toml` exposes HTTP/HTTPS and health-checks `/`. Set `APP_SECRET` through secrets — never commit it.
+
+### Traditional hosting
+
+Point the web server document root to `public/`, run `composer install --no-dev --optimize-autoloader`, then `php bin/console cache:clear --env=prod`.
 
 ---
 
-## 🔑 Environment Variables
+## Notes
 
-| Variable | Description | Required |
-|----------|-------------|----------|
-| `APP_ENV` | `dev` or `prod` | ✅ |
-| `APP_SECRET` | Random 32+ char string | ✅ |
-| `ANTHROPIC_API_KEY` | Your Claude API key | ✅ |
-
-> ⚠️ **Never commit `.env.local`** — it's in `.gitignore`. Use GitHub Secrets for CI environments.
+- Content is a curated static bank, not a live AI service; answers and explanations should be reviewed before using this for graded assessments.
+- The `ANTHROPIC_API_KEY` entry in older `.env` files is unused by the current engine and can be removed.
+- Questions and explanations are in English.
 
 ---
 
-## 🤝 Contributing
+## License
 
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-MIT License — feel free to use this project however you like!
-"# ZribaIQ" 
+MIT

@@ -12,7 +12,9 @@ WORKDIR /app
 COPY . .
 
 ENV APP_ENV=prod
-ENV APP_SECRET=zribaiq2024secretkey32chars!!
+# Build-time placeholder only — override at runtime, e.g. `fly secrets set APP_SECRET=...`
+ARG APP_SECRET=build-time-placeholder-override-me
+ENV APP_SECRET=$APP_SECRET
 
 RUN composer install --no-dev --optimize-autoloader --no-interaction --no-scripts
 
